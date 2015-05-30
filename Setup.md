@@ -1,0 +1,86 @@
+## Introduction
+
+**fonehome** normally is deployed with a single server and several clients. The clients use SSH to connect to the server. Each client connection opens one or more reverse SSH tunnels back to itself over the original client-to-server connection. This allows any process local to the server to connect back to services on the client (such as the client's own SSH server) simply by connecting to a local port on the server.
+
+The key advantage of this setup is that it works even if the client is behind a firewall that only allows outgoing TCP connections (such as a NAT device). In addition, the client's SSH server can be configured to only listen on the loopback interface, increasing its security. This also makes the server a single choke point for access to all of the clients, which makes controlling that access among multiple users easier.
+
+The **fonehome** daemon is designed to be robust, automatically reconnecting to the server if the connection dies, or if it is unable to open the reverse forwarded ports on the server. SSH keep-alive packets are used to keep the connection alive and quickly detect failure at the other end.
+
+Each **fonehome** client can also be configured to connect to multiple servers, e.g., for redudancy.
+
+## Installation
+
+  1. Install the **fonehome-server** RPM on the server. A new SSH public/private key pair will be automatically created. The private key will be stored in `/usr/share/fonehome-server/.ssh/id_rsa`; this file will be securely copied to each client  (see below).
+  1. On each client machine, install the **fonehome** RPM, then:
+    1. Edit `/etc/fonehome/fonehome.conf` to configure the server's hostname and which ports to reverse forward. Each client's reverse forwarded ports must be unique (or else they will conflict on the server side).
+    1. **Securely** copy `/usr/share/fonehome-server/fonehome/.ssh/id_rsa` from the server to `/etc/fonehome/fonehome.key` on the client.
+    1. Ensure only root can read it: `chmod 600 /etc/fonehome/fonehome.key && chown root:root /etc/fonehome/fonehome.key`
+    1. Run `fonehome -I` on the client to confirm and accept the server's public key.
+    1. Enable the **fonehome** service: `chkconfig --add fonehome` (or `systemctl enable fonehome.service`)
+    1. Start the **fonehome** service: `/etc/init.d/fonehome start` (or `systemctl start fonehome.service`)
+  1. On the server, add entries for each client to `/etc/fonehome-ports.conf` so you can refer to them by name
+
+## Usage
+
+Run the **fhshow** command on the server to view active connections.
+
+Run the **fhssh** and **fhscp** commands on the server to connect back to clients. These commands work just like `ssh(1)` and `scp(1)`, respectively, but they allow you to use the client machine names defined in `/etc/fonehome-ports.conf` instead of `localhost` plus custom port numbers.
+
+## Ports File
+
+On the server, the file `/etc/fonehome-ports.conf` contains a list of all client machines and which ports they are forwarding. You have to manually keep this list up to date. It's not required that you do so, but if you don't then the `fhshow(1)`, `fhssh(1)`, and `fhscp(1)` utilities will be mostly useless.
+
+A sample ports file:
+```
+#
+# This file contains a mapping from reverse-forwarded TCP port to originating client machine.
+# This file is used by the fhshow, fhssh, and fhscp utilities.
+#
+# Format:
+#
+#   PORT  MACHINE-NAME   [ DESCRIPTION OF WHAT PORT CONNECTS TO ON THE CLIENT ]
+#
+# Note: the first entry for a given machine should be the SSH server port (if any).
+#
+
+# frank is reverse forwarding these three ports
+10010   frank     Frank's Hot Dog Stand: SSH Server
+10011   frank     Frank's Hot Dog Stand: MySQL Server
+10012   frank     Frank's Hot Dog Stand: Apache Server
+
+# bob is reverse forwarding only the ssh ports
+10000   bob       Bob's Restaurant: SSH Server
+
+# grandma's house
+10100   grandma   Grandma's House: SSH Server
+
+# dolly's house
+10200   dolly     Dolly's House: SSH Server
+```
+
+## Connecting Back
+
+To connect back to a client, simply initiate a TCP connection to `localhost` and whatever port(s) you have forwarded. The most common connection type is SSH, but anything is possible (HTTP, MySQL, Nagios plugins, etc).
+
+In the case of SSH connections, the included server-side utilities make life easier: assuming you have client `grandma` reverse forwarding port `10100` back to its own SSH server (port `22`), and you've noted this in `/etc/fonehome-ports.conf`, then you can use the `fhssh(1)` and `fhscp(1)` utilities just like `ssh(1)` and `scp(1)` (respectively), except you can use the name `grandma` in place of the client's real hostname.
+
+## Monitoring
+
+On the server, the `fhshow(1)` will show all current **fonehome** connections and where they are coming from.
+
+Sample output:
+
+```
+$ fhshow
+Fonehome SSHD 13847 from 12.34.56.78:34567:
+    Port 10010:  frank: Frank's Hot Dog Stand: SSH Server
+    Port 10011:  frank: Frank's Hot Dog Stand: MySQL Server
+    Port 10012:  frank: Frank's Hot Dog Stand: Apache Server
+Fonehome SSHD 23472 from 23.45.67.89:12345:
+    Port 10000:  bob: Bob's Restaurant: SSH Server
+Fonehome SSHD 24998 from 34.56.78.90:23456:
+    Port 10100:  grandma: Grandma's House: SSH Server
+```
+## Security
+
+Keeping the server's private SSH key secret is obviously very important. But in any case, the SSH connections from the clients are not allowed to execute any commands on the server, so (in theory) the worst that can happen if the private key is disclosed is a denial of service attack.
