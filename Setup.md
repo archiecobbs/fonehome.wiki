@@ -6,7 +6,7 @@ The key advantage of this setup is that it works even if the client is behind a 
 
 The **fonehome** daemon is designed to be robust, automatically reconnecting to the server if the connection dies, or if it is unable to open the reverse forwarded ports on the server. SSH keep-alive packets are used to keep the connection alive and quickly detect failure at the other end.
 
-Each **fonehome** client can also be configured to connect to multiple servers, e.g., for redundancy. This is also useful when you want to secure the communication between a cluster of servers. For example, you could configure each node to fonehome to the other N-1 nodes with port forwarding, then perform all your inter-node communication securely, tunneled over the SSH connections.
+Each **fonehome** client can also be configured to connect to multiple servers, e.g., for redundancy. This is also useful when you want to secure the communication between a cluster of servers. For example, you could configure each node to fonehome to the other N-1 nodes with port forwarding on the loopback interface, then perform all your inter-node communication securely, tunneled over the SSH connections, and not have to expose any open ports to the world (other than SSH itself).
 
 ## Installation
 
