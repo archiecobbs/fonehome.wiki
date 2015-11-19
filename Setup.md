@@ -6,19 +6,19 @@ The key advantage of this setup is that it works even if the client is behind a 
 
 The **fonehome** daemon is designed to be robust, automatically reconnecting to the server if the connection dies, or if it is unable to open the reverse forwarded ports on the server. SSH keep-alive packets are used to keep the connection alive and quickly detect failure at the other end.
 
-Each **fonehome** client can also be configured to connect to multiple servers, e.g., for redudancy.
+Each **fonehome** client can also be configured to connect to multiple servers, e.g., for redundancy. This is also useful when you want to secure the communication between a cluster of servers. For example, you could configure each node to fonehome to the other N-1 nodes with port forwarding, then perform all your inter-node communication securely, tunneled over the SSH connections.
 
 ## Installation
 
-  1. Install the **fonehome-server** RPM on the server. A new SSH public/private key pair will be automatically created. The private key will be stored in `/usr/share/fonehome-server/.ssh/id_rsa`; this file will be securely copied to each client  (see below).
+  1. Install the **fonehome-server** RPM on the server(s). A new SSH public/private key pair will be automatically created. The private key will be stored in `/usr/share/fonehome-server/.ssh/id_rsa`; this file will be securely copied to each client  (see below).
   1. On each client machine, install the **fonehome** RPM, then:
-    1. Edit `/etc/fonehome/fonehome.conf` to configure the server's hostname and which ports to reverse forward. Each client's reverse forwarded ports must be unique (or else they will conflict on the server side).
+    1. Edit `/etc/fonehome/fonehome.conf` to configure the server hostname(s) and which ports to forward. Note each client's _reverse_ forwarded ports must be unique on the server side or else they will conflict.
     1. **Securely** copy `/usr/share/fonehome-server/fonehome/.ssh/id_rsa` from the server to `/etc/fonehome/fonehome.key` on the client.
     1. Ensure only root can read it: `chmod 600 /etc/fonehome/fonehome.key && chown root:root /etc/fonehome/fonehome.key`
     1. Run `fonehome -I` on the client to confirm and accept the server's public key.
     1. Enable the **fonehome** service: `chkconfig --add fonehome` (or `systemctl enable fonehome.service`)
     1. Start the **fonehome** service: `/etc/init.d/fonehome start` (or `systemctl start fonehome.service`)
-  1. On the server, add entries for each client to `/etc/fonehome-ports.conf` so you can refer to them by name
+  1. On the server, add entries for each client to `/etc/fonehome-ports.conf` so you can refer to them by name.
 
 ## Usage
 
